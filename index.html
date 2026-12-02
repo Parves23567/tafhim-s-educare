@@ -83,6 +83,10 @@ nav button:active{background:var(--teal);box-shadow:none}
 .pad canvas{position:absolute;inset:0;width:100%;height:100%}.pad canvas+canvas{touch-action:none}
 .tiles button:nth-child(7){background:#a8324a}.tiles button:nth-child(8){background:#5b4a99}.tiles button:nth-child(9){background:#6b5a1e}
 .nums{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}.nums button{padding:10px 0}
+.top .goback{margin-right:auto}
+.sheet{overflow:auto;max-height:70vh;margin:8px 0;border:2px solid var(--gold);border-radius:14px;background:#fff;touch-action:pan-y pinch-zoom}
+.sheet img{display:block;width:100%}.sheet.zoom{touch-action:auto}.sheet.zoom img{width:220%;max-width:none}
+.pageno{text-align:center;margin-top:8px}button:disabled{opacity:.4}
 </style>
 </head>
 <body>
@@ -135,7 +139,8 @@ const over=()=>S.secs>=S.limit*60;
 function bar(){return el('div',{className:'top'},btn(S.lang==='bn'?'English':'বাংলা',()=>{S.lang=S.lang==='bn'?'en':'bn';document.documentElement.lang=S.lang;save();home()}))}
 function nav(){return el('nav',{},btn('🕌 '+T('হোম','Home'),home),btn('🎮 '+T('খেলা','Games'),games),btn('🤲 '+T('দোয়া','Duas'),duas),btn('👪 '+T('অভিভাবক','Parents'),gate))}
 let inGame=false;
-function screen(...kids){app.replaceChildren(bar(),...kids,nav())}
+function topBar(kids){const t=bar();if(trail.length&&!kids.some(k=>String(k.textContent).startsWith('⬅'))){const b=btn('⬅ '+T('পেছনে','Back'),()=>history.back(),'goback');t.prepend(b)}return t}
+function screen(...kids){app.replaceChildren(topBar(kids),...kids,nav())}
 const DUAS=[
 ['رَبِّ زِدْنِي عِلْمًا','রাব্বি যিদনী ইলমা','হে আমার রব, আমার জ্ঞান বাড়িয়ে দিন','My Lord, increase me in knowledge','পড়ার আগে (সূরা ত্বহা ২০:১১৪)','Before study (Quran 20:114)'],
 ['بِسْمِ اللَّهِ','বিসমিল্লাহ','আল্লাহর নামে','In the name of Allah','খাওয়া ও কাজ শুরুর আগে','Before eating or starting'],
@@ -267,6 +272,19 @@ GAMES.sciquiz={cat:'science',name:['বিজ্ঞান কুইজ','Science
 GAMES.planets={cat:'science',name:['গ্রহ সাজাও','Order the planets'],make:orderGame(PLANETS,'সূর্যের কাছের গ্রহ থেকে সাজাও',p=>'প্রথমে '+p[0])};
 GAMES.gkquiz={cat:'gk',name:['সাধারণ জ্ঞান কুইজ','GK Quiz'],make:quiz(QZ)};
 GAMES.days={cat:'gk',name:['বার সাজাও','Order the days'],make:orderGame(DAYS,'দিনগুলো পরপর সাজাও',p=>'প্রথমে '+p[0])};
+const PAGES=32;
+const TOC=[['প্রচ্ছদ',1],['প্রকাশকের কথা',4],['আরবী হরফ পরিচিতি',5],['হরকতের পরিচয়',11],['তানভীনের পরিচয়',12],['সুকূনের পরিচয়',13],['তাশদীদের পরিচয়',14],['শব্দাংশ গঠন পদ্ধতি',15],['শব্দ গঠন পদ্ধতি',16],['তিন হরফের শব্দ শিখি',20],['চার হরফের শব্দ শিখি',22],['শব্দকোষ',26],['সংখ্যা গণনা',29],['কবিতা',31],['শব্দার্থ ও অনুশীলনী',32]];
+function book(){inGame=false;const last=S.page||1;
+ screen(el('h2',{textContent:T('শিশুর আরবী','Shishur Arabi')}),...(last>1?[btn('🔖 '+T(`যেখানে ছিলে: পাতা ${num(last)}`,`Continue: page ${last}`),()=>reader(last),'card')]:[]),
+  ...TOC.map(([t,n])=>btn(`${t}  •  ${T('পাতা','p.')} ${num(n)}`,()=>reader(n),'card')))}
+function reader(n){if(over())return rest();n=Math.min(PAGES,Math.max(1,n));S.page=n;save();
+ const img=el('img',{src:`book-${String(n).padStart(2,'0')}.jpg`,alt:T(`পাতা ${num(n)}`,`Page ${n}`)}),box=el('div',{className:'sheet'},img);
+ img.onerror=()=>box.replaceChildren(el('p',{className:'q',textContent:T('এই পাতার ছবি এখনো যোগ হয়নি।','This page has not been added yet.')}));
+ img.onclick=()=>box.classList.toggle('zoom');
+ let x=null,y=0;box.ontouchstart=e=>{x=e.touches.length===1&&!box.classList.contains('zoom')?e.touches[0].clientX:null;y=e.touches[0].clientY};
+ box.ontouchend=e=>{if(x===null)return;const dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;if(Math.abs(dx)>60&&Math.abs(dx)>Math.abs(dy))reader(n+(dx<0?1:-1))};
+ const prev=btn('◀ '+T('আগে','Previous'),()=>reader(n-1)),next=btn(T('পরে','Next')+' ▶',()=>reader(n+1));prev.disabled=n===1;next.disabled=n===PAGES;
+ screen(btn('⬅ '+T('সূচিপত্র','Contents'),()=>book()),el('div',{className:'pageno',textContent:T(`পাতা ${num(n)} / ${num(PAGES)} • বড় করতে ছবিতে চাপো`,`Page ${n} / ${PAGES} • tap to zoom`)}),box,el('div',{className:'grid'},prev,next));inGame=true;scrollTo(0,0)}
 function habits(){inGame=false;screen(el('h2',{textContent:T('আদব ও ভালো অভ্যাস','Manners and good habits')}),...[['👋 বড়-ছোট সবাইকে সালাম দিই','👋 Greet everyone with salam'],['🧼 খাওয়ার আগে হাত ধুই','🧼 Wash hands before eating'],['🍽️ ডান হাতে খাই','🍽️ Eat with the right hand'],['🗣️ সত্য কথা বলি','🗣️ Tell the truth'],['❤️ বাবা-মায়ের কথা শুনি','❤️ Listen to parents'],['👶 ছোট ভাইকে আদর করি','👶 Be kind to little brother']].map(v=>el('p',{className:'q',textContent:T(...v)})))}
 function tile(icon,label,fn){const b=btn('',fn);b.append(el('span',{textContent:icon}),label);return b}
 const tiles=()=>el('div',{className:'grid tiles'},...Object.entries(CATS).map(([k,c])=>tile(c[2],T(c[0],c[1]),()=>menu(k))),tile('✏️',T('হাতের লেখা','Writing'),writing))
@@ -275,6 +293,7 @@ function games(){inGame=false;screen(el('h2',{textContent:T('খেলা','Game
 function home(){inGame=false;screen(el('div',{className:'head'},el('h1',{textContent:T('তাফহিম পারভেজ তালহার শিক্ষালয়','Tafhim Parvez Talha\'s School')}),el('div',{className:'in'},el('img',{src:PHOTO,alt:S.name}),el('div',{},el('div',{textContent:T('আস-সালামু আলাইকুম','Assalamu alaikum')}),el('h2',{textContent:S.name||T('স্বাগতম!','Welcome!')})))),
  card(T('📖 পড়ার দোয়া','📖 Dua for study'),'رَبِّ زِدْنِي عِلْمًا',duas),
  card(T('⏳ আজকের পড়া','⏳ Today'),T(`বাকি সময়: ${num(Math.max(0,S.limit-Math.floor(S.secs/60)))} মিনিট`,`Time left: ${Math.max(0,S.limit-Math.floor(S.secs/60))} min`),games),
+ card(T('📘 আমার বই','📘 My book'),'শিশুর আরবী',book,'banner'),
  tiles(),card(T('🕌 নামাজ শিক্ষা','🕌 Learn Salah'),T('ওযু, নিয়ম, দোয়া ও সূরা','Wudu, steps, duas and surahs'),namaz,'banner'));
 }
 function menu(cat){inGame=false;screen(el('h2',{textContent:T(CATS[cat][0],CATS[cat][1])}),...learnBtns(cat),el('div',{className:'grid'},...Object.entries(GAMES).filter(([,g])=>g.cat===cat).map(([id,g])=>btn(`${T(...g.name)} ⭐${num(stat(id).right)}`,()=>play(id,0,0)))))}
@@ -318,6 +337,25 @@ function dash(){const name=el('input',{value:S.name}),lim=el('input',{type:'numb
   btn(T('অগ্রগতি মুছুন','Reset progress'),()=>{if(confirm(T('নিশ্চিত?','Sure?'))){S.stats={};save();dash()}}))}
 
 setInterval(()=>{if(S.day!==today()){S.day=today();S.secs=0}if(inGame&&!document.hidden){S.secs+=5;save()}},5000);
+/* Back navigation: one history entry per screen level, so the phone's back button steps up one screen. */
+const trail=[];let skipPop=false,busy=0;
+function syncHistory(){const d=(history.state&&history.state.d)||0,n=trail.length;
+ if(n>d)for(let i=d+1;i<=n;i++)history.pushState({d:i},'');
+ else if(n<d){skipPop=true;history.go(n-d)}}
+function paged(key,fn){return function(...args){
+ if(!busy){const at=trail.findIndex(p=>p.key===key);if(at>=0)trail.length=at;trail.push({key,show:()=>fn(...args)})}
+ busy++;try{fn(...args)}finally{busy--}
+ if(!busy)syncHistory()}}
+const showHome=home;
+home=function(){trail.length=0;showHome();syncHistory()};
+menu=paged('menu',menu);games=paged('games',games);duas=paged('duas',duas);habits=paged('habits',habits);
+namaz=paged('namaz',namaz);lesson=paged('lesson',lesson);letters=paged('letters',letters);letter=paged('letter',letter);
+writing=paged('writing',writing);trace=paged('trace',trace);play=paged('play',play);numbers=paged('numbers',numbers);
+tables=paged('tables',tables);enPage=paged('en',enPage);isPage=paged('is',isPage);topics=paged('topics',topics);
+gate=paged('parent',gate);book=paged('book',book);reader=paged('reader',reader);dash=paged('parent',dash);
+addEventListener('popstate',e=>{if(skipPop){skipPop=false;return}
+ trail.length=Math.min(trail.length,(e.state&&e.state.d)||0);
+ const top=trail[trail.length-1];busy++;try{top?top.show():showHome()}finally{busy--}});
 document.documentElement.lang=S.lang;
 home();
 </script>
